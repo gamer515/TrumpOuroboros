@@ -1,0 +1,3 @@
+[mcp_servers.unity]
+command = 'C:\Users\유영선\AppData\Local\Unity\bin\unity.exe'
+args = ['mcp', '--project-path', 'C:\Users\유영선\Desktop\TrumpOuroboros']
