@@ -1,0 +1,57 @@
+{
+  "spriteSheet": "Adventurer_PowerWhirlwind.png",
+  "columns": 4,
+  "rows": 7,
+  "frameWidth": 320,
+  "frameHeight": 288,
+  "frameCount": 28,
+  "order": "row-major-top-left",
+  "pivotNormalized": {
+    "x": 0.5,
+    "y": 0.027777777777777776
+  },
+  "loop": false,
+  "holdLastFrame": false,
+  "durationMs": 1360,
+  "frameDurationsMs": [
+    40,
+    60,
+    60,
+    100,
+    60,
+    50,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    50,
+    50,
+    50,
+    50,
+    60,
+    80,
+    60,
+    30
+  ],
+  "spinCycle": {
+    "firstFrameOneBased": 5,
+    "lastFrameOneBased": 12,
+    "repeatCountInSheet": 2
+  },
+  "suggestedHitWindow": {
+    "firstFrameOneBased": 5,
+    "lastFrameOneBased": 23,
+    "startMsInclusive": 260,
+    "endMsExclusive": 1080
+  }
+}

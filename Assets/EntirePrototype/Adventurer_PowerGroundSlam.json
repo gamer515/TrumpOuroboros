@@ -1,0 +1,41 @@
+{
+  "spriteSheet": "Adventurer_PowerGroundSlam.png",
+  "columns": 4,
+  "rows": 4,
+  "frameWidth": 320,
+  "frameHeight": 320,
+  "frameCount": 16,
+  "order": "row-major-top-left",
+  "pivotNormalized": {
+    "x": 0.5,
+    "y": 0.1
+  },
+  "loop": false,
+  "holdLastFrame": false,
+  "durationMs": 870,
+  "frameDurationsMs": [
+    40,
+    60,
+    60,
+    60,
+    110,
+    40,
+    30,
+    30,
+    70,
+    60,
+    50,
+    60,
+    60,
+    60,
+    50,
+    30
+  ],
+  "suggestedHitWindow": {
+    "firstFrameOneBased": 9,
+    "lastFrameOneBased": 11,
+    "startMsInclusive": 430,
+    "endMsExclusive": 610,
+    "maxHitsPerTarget": 1
+  }
+}

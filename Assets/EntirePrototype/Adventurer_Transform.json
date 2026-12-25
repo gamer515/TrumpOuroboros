@@ -1,0 +1,34 @@
+{
+  "spriteSheet": "Adventurer_Transform.png",
+  "columns": 4,
+  "rows": 4,
+  "frameWidth": 320,
+  "frameHeight": 288,
+  "frameCount": 16,
+  "order": "row-major-top-left",
+  "pivotNormalized": {
+    "x": 0.5,
+    "y": 0.027777777777777776
+  },
+  "loop": false,
+  "holdLastFrame": true,
+  "durationMs": 1100,
+  "frameDurationsMs": [
+    80,
+    60,
+    60,
+    70,
+    120,
+    60,
+    50,
+    40,
+    40,
+    40,
+    50,
+    100,
+    60,
+    60,
+    70,
+    140
+  ]
+}

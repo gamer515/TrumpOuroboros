@@ -4,6 +4,65 @@ using UnityEngine;
 
 namespace TrumpOuroboros.Prototype
 {
+    [Serializable]
+    public sealed class DuelClip
+    {
+        public Sprite[] frames;
+        public TextAsset timing;
+        [Min(1)] public int frameMs = 100;
+        [Min(1)] public int impactFrame = 4;
+
+        [Serializable]
+        private sealed class Window { public int firstFrameOneBased = 1; }
+        [Serializable]
+        private sealed class Timing
+        {
+            public int[] frameDurationsMs = null;
+            public Window suggestedHitWindow = null;
+        }
+
+        public sealed class Sequence
+        {
+            private readonly Sprite[] frames;
+            private readonly float[] starts;
+            public float Impact { get; }
+            public float Duration => starts[frames.Length];
+
+            public Sequence(DuelClip clip, bool whirlwind = false)
+            {
+                frames = clip.frames;
+                var data = clip.timing ? JsonUtility.FromJson<Timing>(clip.timing.text) : null;
+                if (frames.Length == 0 || Array.Exists(frames, f => !f) ||
+                    (data != null && data.frameDurationsMs.Length != frames.Length))
+                    throw new ArgumentException("Check duel animation sprites and timing.");
+                starts = new float[frames.Length + 1];
+                int ms = 0;
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    // Whirlwind source GIF holds every sixth frame starting at frame 3.
+                    ms += whirlwind ? (i % 6 == 2 ? 50 : 40) : data?.frameDurationsMs[i] ?? clip.frameMs;
+                    starts[i + 1] = ms / 1000f;
+                }
+                int hit = data?.suggestedHitWindow?.firstFrameOneBased ?? clip.impactFrame;
+                Impact = starts[Mathf.Clamp(hit - 1, 0, frames.Length - 1)];
+            }
+
+            public Sprite At(float seconds)
+            {
+                int index = Array.BinarySearch(starts, seconds);
+                if (index < 0) index = ~index - 1;
+                return frames[Mathf.Clamp(index, 0, frames.Length - 1)];
+            }
+        }
+    }
+
+    [Serializable]
+    public sealed class JackpotArt
+    {
+        public Sprite idle;
+        public DuelClip punch, groundSlam, whirlwind;
+    }
+
     public sealed class DuelMotion
     {
         private sealed class Actor
@@ -12,6 +71,7 @@ namespace TrumpOuroboros.Prototype
             public readonly Vector3 Origin, Guard;
             public readonly Quaternion Rotation;
             public readonly Sprite Idle;
+            public Sprite Stance { get; private set; }
             public readonly Color Tint;
             public readonly float Direction;
             public readonly int OriginalOrder;
@@ -38,15 +98,21 @@ namespace TrumpOuroboros.Prototype
                 Renderer.transform.localRotation = Rotation * Quaternion.Euler(0, 0, -Direction * tilt);
             }
 
+            public void SetStance(Sprite sprite)
+            {
+                Stance = sprite;
+                Renderer.sprite = Stance ? Stance : Idle;
+            }
+
             public void Step(float t)
             {
-                if (walk.Length > 0) Renderer.sprite = walk[Mathf.FloorToInt(t * walk.Length) % walk.Length];
+                if (!Stance && walk.Length > 0) Renderer.sprite = walk[Mathf.FloorToInt(t * walk.Length) % walk.Length];
             }
 
             public void Reset(Vector3 position)
             {
                 Pose(position);
-                Renderer.sprite = Idle;
+                Renderer.sprite = Stance ? Stance : Idle;
                 Renderer.color = Tint;
             }
         }
@@ -54,37 +120,29 @@ namespace TrumpOuroboros.Prototype
         private readonly Actor player, npc;
         private readonly float speed;
         private readonly int duelOrder;
-        private readonly Sprite[] whirlwind;
-        private readonly float impactTime;
-        private static readonly float[] FrameStart = BuildTiming();
+        private readonly DuelClip.Sequence punch, slam, whirlwind, transform, donkey;
+        private readonly JackpotArt jackpot;
+        private DuelClip.Sequence powerPunch, powerSlam, powerWhirlwind;
+        private DuelClip.Sequence strike;
 
-        // Source GIF: frames 3, 9, 15, 21 and 27 last 50 ms. The others last 40 ms.
-        private static float[] BuildTiming()
+        public DuelMotion(MeadowEntrance entrance, float speed, DuelClip punch, DuelClip slam,
+            DuelClip whirlwind, DuelClip transform, DuelClip donkey, JackpotArt jackpot)
         {
-            var times = new float[33];
-            int milliseconds = 0;
-            for (int i = 1; i <= 32; i++)
-            {
-                milliseconds += i % 6 == 3 ? 50 : 40;
-                times[i] = milliseconds / 1000f;
-            }
-            return times;
-        }
-
-        public DuelMotion(MeadowEntrance entrance, float speed, Sprite[] frames, int impactFrame)
-        {
-            if (frames == null || frames.Length != 32 || Array.Exists(frames, frame => !frame))
-                throw new ArgumentException("Whirlwind requires the complete 32-frame sheet.", nameof(frames));
+            this.jackpot = jackpot;
+            this.punch = new DuelClip.Sequence(punch);
+            this.slam = new DuelClip.Sequence(slam);
+            this.whirlwind = new DuelClip.Sequence(whirlwind, true);
+            this.transform = new DuelClip.Sequence(transform);
+            this.donkey = new DuelClip.Sequence(donkey);
             player = new Actor(entrance.player, entrance.cast.playerFrames, 1);
             npc = new Actor(entrance.miniature, entrance.cast.npcFrames, -1);
             duelOrder = Mathf.Max(entrance.host.sortingOrder + 1, player.OriginalOrder, npc.OriginalOrder);
             this.speed = speed;
-            whirlwind = frames;
-            impactTime = FrameStart[impactFrame - 1];
         }
 
         public void Restore()
         {
+            EndJackpot();
             player.Renderer.sortingOrder = player.OriginalOrder;
             npc.Renderer.sortingOrder = npc.OriginalOrder;
             player.Reset(player.Origin);
@@ -109,40 +167,44 @@ namespace TrumpOuroboros.Prototype
                 float u = Mathf.SmoothStep(0, 1, t);
                 player.Step(t);
                 npc.Step(t);
-                player.Pose(Vector3.Lerp(player.Origin, player.Guard, u));
+                var position = Vector3.Lerp(player.Origin, player.Guard, u);
+                if (player.Stance) position.y += .12f * Mathf.Sin(t * Mathf.PI);
+                player.Pose(position);
                 npc.Pose(Vector3.Lerp(npc.Origin, npc.Guard, u));
             });
             player.Reset(player.Guard);
             npc.Reset(npc.Guard);
         }
 
-        private void Whirlwind(float seconds)
+        public IEnumerator TransformPlayer()
         {
-            int index = Array.BinarySearch(FrameStart, seconds);
-            if (index < 0) index = ~index - 1;
-            player.Renderer.sprite = whirlwind[Mathf.Clamp(index, 0, whirlwind.Length - 1)];
-            float advance = Mathf.InverseLerp(FrameStart[5], impactTime, seconds);
-            float retreat = Mathf.InverseLerp(impactTime, FrameStart[30], seconds);
-            float distance = Mathf.SmoothStep(0, 1, advance) * (1 - Mathf.SmoothStep(0, 1, retreat));
-            player.Pose(Vector3.Lerp(player.Guard, npc.Guard - Vector3.right * .71f, distance));
+            yield return Animate(transform.Duration, t => player.Renderer.sprite = transform.At(t * transform.Duration));
+            powerPunch = new DuelClip.Sequence(jackpot.punch);
+            powerSlam = new DuelClip.Sequence(jackpot.groundSlam);
+            powerWhirlwind = new DuelClip.Sequence(jackpot.whirlwind);
+            player.SetStance(jackpot.idle);
         }
 
-        public IEnumerator Strike(bool playerAttacks)
+        // Only change the sprite here. Keep the victory or defeat pose until the next entrance.
+        public void EndJackpot()
         {
-            if (playerAttacks)
-            {
-                yield return Animate(impactTime, t => Whirlwind(t * impactTime));
-                yield break;
-            }
+            if (player.Stance) player.SetStance(null);
+        }
 
-            var windup = npc.Guard + Vector3.right * .15f;
-            var contact = player.Guard + Vector3.right * .61f;
-            yield return Animate(.19f, t => npc.Pose(Vector3.Lerp(npc.Guard, windup, t), -12 * t));
-            yield return Animate(.22f, t =>
+        public IEnumerator Strike(Exchange hit, bool useWhirlwind)
+        {
+            if (!hit.PlayerAttacks) strike = donkey;
+            else if (player.Stance) strike = !hit.Special ? powerPunch : useWhirlwind ? powerWhirlwind : powerSlam;
+            else strike = !hit.Special ? punch : useWhirlwind ? whirlwind : slam;
+            var attacker = hit.PlayerAttacks ? player : npc;
+            var defender = hit.PlayerAttacks ? npc : player;
+            var contact = defender.Guard - Vector3.right * (attacker.Direction * .71f);
+            yield return Animate(strike.Impact, t =>
             {
-                npc.Step(t);
-                var p = Vector3.Lerp(windup, contact, t * t) + Vector3.up * (.45f * t * (1 - t));
-                npc.Pose(p, Mathf.Lerp(-12, 17, t));
+                attacker.Renderer.sprite = strike.At(t * strike.Impact);
+                var position = Vector3.Lerp(attacker.Guard, contact, Mathf.SmoothStep(0, 1, t));
+                if (strike == powerSlam) position.y += .52f * Mathf.Sin(t * Mathf.PI);
+                attacker.Pose(position);
             });
         }
 
@@ -151,13 +213,13 @@ namespace TrumpOuroboros.Prototype
             var attacker = exchange.PlayerAttacks ? player : npc;
             var defender = exchange.PlayerAttacks ? npc : player;
             var contact = attacker.Renderer.transform.localPosition;
-            float recovery = exchange.PlayerAttacks ? FrameStart[32] - impactTime : .44f;
+            float recovery = strike.Duration - strike.Impact;
             float recoil = exchange.Blocked ? .09f : .29f;
             Color flash = exchange.Blocked ? new Color(.3f, .85f, 1) : new Color(1, .35f, .28f);
             yield return Animate(recovery, t =>
             {
-                if (exchange.PlayerAttacks) Whirlwind(impactTime + recovery * t);
-                else npc.Pose(Vector3.Lerp(contact, npc.Guard, Mathf.SmoothStep(0, 1, t)), 17 * (1 - t));
+                attacker.Renderer.sprite = strike.At(strike.Impact + recovery * t);
+                attacker.Pose(Vector3.Lerp(contact, attacker.Guard, Mathf.SmoothStep(0, 1, t)));
                 float wave = Mathf.Sin(t * Mathf.PI);
                 defender.Renderer.color = Color.Lerp(flash, defender.Tint, t * 2);
                 float push = lethal ? t : wave;

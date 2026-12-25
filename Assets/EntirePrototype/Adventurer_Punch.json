@@ -1,0 +1,37 @@
+{
+  "spriteSheet": "Adventurer_Punch.png",
+  "columns": 4,
+  "rows": 3,
+  "frameWidth": 256,
+  "frameHeight": 208,
+  "frameCount": 12,
+  "order": "row-major-top-left",
+  "pivotNormalized": {
+    "x": 0.5,
+    "y": 0.038461538461538464
+  },
+  "loop": false,
+  "holdLastFrame": false,
+  "durationMs": 500,
+  "frameDurationsMs": [
+    30,
+    40,
+    50,
+    70,
+    30,
+    20,
+    30,
+    50,
+    30,
+    50,
+    60,
+    40
+  ],
+  "suggestedHitWindow": {
+    "firstFrameOneBased": 7,
+    "lastFrameOneBased": 8,
+    "startMsInclusive": 240,
+    "endMsExclusive": 320,
+    "maxHitsPerTarget": 1
+  }
+}

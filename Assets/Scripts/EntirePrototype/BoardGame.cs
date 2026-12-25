@@ -7,9 +7,9 @@ namespace TrumpOuroboros.Prototype
     public sealed class BoardGame : MonoBehaviour
     {
         [SerializeField] private MeadowEntrance entrance;
-        [SerializeField] private Sprite[] whirlwindFrames;
-        [SerializeField, Range(9, 24)] private int impactFrame = 16;
-        [SerializeField, Tooltip("새 결투에서 적용됩니다.")] private DuelSettings settings = new DuelSettings();
+        [SerializeField] private DuelClip punch, groundSlam, whirlwind, transformation, npcAttack;
+        [SerializeField] private JackpotArt jackpot;
+        [SerializeField, Tooltip("새 게임에서 적용됩니다.")] private DuelSettings settings = new DuelSettings();
         [SerializeField] private CardData[] cardCatalog;
         [SerializeField] private BadgeArt[] badgeArt;
         [SerializeField] private Sprite cardBack;
@@ -19,6 +19,9 @@ namespace TrumpOuroboros.Prototype
         private readonly System.Random random = new System.Random();
         private DuelMotion motion;
         private BoardUI view;
+        private bool nextWhirlwind;
+        public bool UsingWhirlwind { get; private set; }
+        public EndlessRun Run { get; private set; }
         public DuelRound Round { get; private set; }
         public Sprite CardBack => cardBack;
 
@@ -26,6 +29,7 @@ namespace TrumpOuroboros.Prototype
         {
             view = GetComponent<BoardUI>();
             view.Bind(this);
+            Run = new EndlessRun(settings, cardCatalog, random);
             StartCoroutine(Enter());
         }
 
@@ -43,8 +47,8 @@ namespace TrumpOuroboros.Prototype
             view.Refresh();
             entrance.Spawn();
             while (entrance.Playing) yield return null;
-            motion = new DuelMotion(entrance, motionSpeed, whirlwindFrames, impactFrame);
-            Round = new DuelRound(settings, cardCatalog, random);
+            motion = new DuelMotion(entrance, motionSpeed, punch, groundSlam, whirlwind, transformation, npcAttack, jackpot);
+            Round = Run.BeginStage();
             view.Refresh();
         }
 
@@ -57,9 +61,19 @@ namespace TrumpOuroboros.Prototype
         public void Hit() => AfterInput(Round != null && Round.Hit());
         public void Stand() => AfterInput(Round != null && Round.Stand());
 
-        public void NextDuel()
+        public void ChooseAce(int value) => AfterInput(Round != null && Round.ChooseAce(value));
+
+        public void ChooseReward(StatKind stat)
         {
-            if (Round?.Phase == DuelPhase.Finished) StartCoroutine(Enter());
+            if (Run.ChooseReward(stat)) StartCoroutine(Enter());
+        }
+
+        public void Restart()
+        {
+            if (Round?.Phase != DuelPhase.Finished || !Run.GameOver) return;
+            nextWhirlwind = false;
+            Run = new EndlessRun(settings, cardCatalog, random);
+            StartCoroutine(Enter());
         }
 
         private void AfterInput(bool accepted)
@@ -71,6 +85,7 @@ namespace TrumpOuroboros.Prototype
 
         private IEnumerator Resolve()
         {
+            if (Round.Player.Total == 21) yield return motion.TransformPlayer();
             var delay = new WaitForSeconds(revealDelay);
             while (Round.Phase == DuelPhase.Reveal || Round.Phase == DuelPhase.NpcTurn)
             {
@@ -86,14 +101,17 @@ namespace TrumpOuroboros.Prototype
             while (Round.Phase == DuelPhase.Fighting)
             {
                 var exchange = Round.Prepare();
+                UsingWhirlwind = exchange.PlayerAttacks && exchange.Special && nextWhirlwind;
+                if (exchange.PlayerAttacks && exchange.Special) nextWhirlwind = !nextWhirlwind;
                 view.Refresh();
-                yield return motion.Strike(exchange.PlayerAttacks);
+                yield return motion.Strike(exchange, UsingWhirlwind);
                 if (!Round.Impact(exchange)) yield break;
                 view.Refresh();
                 bool lethal = Round.Player.Hp == 0 || Round.Npc.Hp == 0;
                 yield return motion.React(exchange, lethal);
                 Round.Complete(exchange);
             }
+            motion.EndJackpot();
             view.Refresh();
         }
     }

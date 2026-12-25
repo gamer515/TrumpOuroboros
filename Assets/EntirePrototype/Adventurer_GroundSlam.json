@@ -1,0 +1,41 @@
+{
+  "spriteSheet": "Adventurer_GroundSlam.png",
+  "columns": 4,
+  "rows": 4,
+  "frameWidth": 256,
+  "frameHeight": 224,
+  "frameCount": 16,
+  "order": "row-major-top-left",
+  "pivotNormalized": {
+    "x": 0.5,
+    "y": 0.10714285714285714
+  },
+  "loop": false,
+  "holdLastFrame": false,
+  "durationMs": 800,
+  "frameDurationsMs": [
+    40,
+    60,
+    60,
+    60,
+    90,
+    40,
+    30,
+    60,
+    40,
+    40,
+    50,
+    50,
+    70,
+    50,
+    40,
+    20
+  ],
+  "suggestedHitWindow": {
+    "firstFrameOneBased": 8,
+    "lastFrameOneBased": 10,
+    "startMsInclusive": 380,
+    "endMsExclusive": 520,
+    "maxHitsPerTarget": 1
+  }
+}
